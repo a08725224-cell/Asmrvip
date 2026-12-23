@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="my">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>AsmrVip</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#2b1d4e">
+<style>
+:root{color-scheme:dark;--bg:#1d1438;--card:#2b1d4e;--ink:#f6efff;--pink:#ff8fc7;--mint:#8ff0d2}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 system-ui,"Noto Sans Myanmar",sans-serif;padding:env(safe-area-inset-top) 14px calc(20px + env(safe-area-inset-bottom));max-width:640px;margin-inline:auto}
+header{display:flex;justify-content:space-between;align-items:center;padding:12px 0}
+h1{margin:0;color:var(--pink);font-size:30px}
+label{display:block;margin-top:10px}
+input,select,textarea,button{width:100%;font:inherit;font-size:16px;padding:10px;border-radius:10px;border:1px solid #5b468c;background:var(--card);color:var(--ink)}
+button{background:var(--pink);color:#2b1030;border:0;font-weight:700;margin-top:10px}
+#plus{width:46px;height:46px;border-radius:50%;margin:0;font-size:26px;padding:0}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}
+.scene{border-top:2px solid #5b468c;margin-top:18px;padding-top:8px}
+textarea{height:110px}
+video{width:100%;margin-top:10px;border-radius:10px}
+dialog{background:var(--bg);color:var(--ink);border:1px solid var(--pink);border-radius:16px;width:92%;max-height:80vh}
+.chip{width:auto;margin:4px 4px 0 0;background:var(--card);color:var(--mint);border:1px solid var(--mint)}
+footer{text-align:right;margin-top:24px;font-size:13px;color:var(--mint)}
+</style>
+</head>
+<body>
+<header><h1>AsmrVip</h1><button id="plus" aria-label="ASMR အမျိုးအစားများ">+</button></header>
+
+<label>Title<input id="title" placeholder="ဥပမာ: Cutting a glass strawberry"></label>
+<div class="grid" id="opts"></div>
+<button id="make">Prompt ထုတ်မယ်</button>
+
+<label>fal.ai API key (video ထုတ်ရန်သာ)<input id="key" type="password" autocomplete="off"></label>
+<div id="out" aria-live="polite"></div>
+<footer>Powered by Josephh Thang Bbue</footer>
+
+<dialog id="lib"><div id="cats"></div><button id="close">ပိတ်မယ်</button></dialog>
+
+<script>
+const $=id=>document.getElementById(id);
+const range=(a,b)=>Array.from({length:b-a+1},(_,i)=>a+i);
+const CATS={
+"အစားအစာ":["Crispy fried chicken","Honeycomb bite","Mochi squish","Ramen slurp","Tanghulu crunch","Ice cube crunch","Watermelon bite","Kimchi crunch","Chocolate snap","Jelly wobble","Sushi chewing","Popping boba","Macaron crunch","Corn on the cob","Pickle crunch"],
+"ဖြတ်/ညှစ်":["Glass fruit cutting","Kinetic sand slicing","Soap carving","Slime poking","Foam crushing","Wax seal cracking"],
+"အသံ":["Whispering","Tapping","Brushing","Scratching","Page turning","Keyboard typing"],
+"သဘာဝ":["Rain on window","Campfire crackle","Ocean waves","Forest birds","Snow footsteps"]};
+const OPTS={
+asmr:["ASMR အသံ",Object.values(CATS).flat()],
+style:["Style",["Anime","Ghibli-inspired anime","Chibi anime","Cyberpunk anime","Photorealistic","3D cartoon","Claymation","Watercolor"]],
+moment:["Moment",["First bite","Slow cut","Close-up crunch","Pouring","Unboxing","Peaceful ending","Surprise reveal"]],
+cam:["Camera",["Extreme macro","Close-up","Top-down","Slow dolly in","Orbit","Static front","POV","Side tracking"]],
+ratio:["Ratio",["9:16","16:9","1:1","4:5"]],
+res:["Resolution",["720p","360p","480p","1080p","1440p","4k"]],
+fps:["FPS",["24","25","30","48","50","60"]],
+dur:["Scene ကြာချိန် (စက္ကန့်)",range(1,10)],
+count:["Scene အရေအတွက်",range(1,20)]};
+for(const [id,[name,list]] of Object.entries(OPTS))
+  $("opts").insertAdjacentHTML("beforeend",`<label>${name}<select id="${id}">${list.map(v=>`<option>${v}</option>`).join("")}</select></label>`);
+$("dur").value="8";
+
+for(const [cat,items] of Object.entries(CATS)){
+  const h=document.createElement("h3");h.textContent=cat;$("cats").append(h);
+  for(const t of items){
+    const b=document.createElement("button");b.className="chip";b.textContent=t;
+    b.onclick=()=>{$("asmr").value=t;$("lib").close()};
+    $("cats").append(b);
+  }
+}
+$("plus").onclick=()=>$("lib").showModal();
+$("close").onclick=()=>$("lib").close();
+
+try{$("key").value=localStorage.getItem("falKey")||""}catch(e){}
+$("key").onchange=()=>{try{localStorage.setItem("falKey",$("key").value.trim())}catch(e){}};
+
+function el(tag,text,parent){const e=document.createElement(tag);if(text)e.textContent=text;parent.append(e);return e}
+
+$("make").onclick=()=>{
+  const title=$("title").value.trim();
+  if(!title){alert("Title ရိုက်ထည့်ပါ");$("title").focus();return}
+  const v={};for(const id in OPTS)v[id]=$(id).value;
+  const moments=OPTS.moment[1],cams=OPTS.cam[1],n=+v.count;
+  $("out").innerHTML="";
+  for(let i=0;i<n;i++){
+    const moment=moments[(moments.indexOf(v.moment)+i)%moments.length];
+    const cam=cams[(cams.indexOf(v.cam)+i)%cams.length];
+    const base=`${v.style} style, "${title}", ${v.asmr} ASMR, ${moment.toLowerCase()}, ${cam.toLowerCase()} shot`;
+    const image=`${base}. Highly detailed, soft cinematic lighting, shallow depth of field, consistent character and colors, aspect ratio ${v.ratio}, no text, no watermark.`;
+    const video=`${base}. Scene ${i+1} of ${n}, ${v.dur} seconds, ${v.fps} fps, ${v.res}, ${v.ratio}. Smooth gentle motion, keep the subject centered. Audio: crisp close-mic ${v.asmr.toLowerCase()} sounds only, no music, no talking.`;
+    const box=el("section","",$("out"));box.className="scene";
+    el("h3",`Scene ${i+1}`,box);
+    const fields=[["Image prompt",image],["Video prompt",video]].map(([name,text])=>{
+      el("label",name,box);
+      const t=el("textarea","",box);t.value=text;
+      const c=el("button",name+" ကူးမယ်",box);
+      c.onclick=()=>navigator.clipboard.writeText(t.value).then(()=>c.textContent="ကူးပြီးပါပြီ").catch(()=>t.select());
+      return t;
+    });
+    const go=el("button","ဒီ scene ကို video ထုတ်မယ်",box);
+    const status=el("p","",box);
+    go.onclick=()=>generate(fields[1].value,v,go,status,box);
+  }
+};
+
+async function api(url,key,body){
+  const r=await fetch(url,{method:body?"POST":"GET",headers:{Authorization:"Key "+key,"Content-Type":"application/json"},body:body?JSON.stringify(body):undefined});
+  const data=await r.json().catch(()=>({}));
+  if(!r.ok)throw new Error(r.status+" "+JSON.stringify(data.detail||data));
+  return data;
+}
+
+async function generate(prompt,v,btn,status,box){
+  const key=$("key").value.trim();
+  if(!key){status.textContent="API key ထည့်ပါ";return}
+  // Veo 3.1 Fast လက်ခံတဲ့ တန်ဖိုးများသို့ ပြောင်းခြင်း
+  const duration=(+v.dur<=4?4:+v.dur<=6?6:8)+"s";
+  const resolution=v.res==="4k"?"4k":(v.res==="1080p"||v.res==="1440p")?"1080p":"720p";
+  const aspect_ratio=v.ratio==="16:9"?"16:9":"9:16";
+  if(!confirm(`Video ထုတ်ခ ကျသင့်ပါမယ်။\n${duration}, ${resolution}, ${aspect_ratio}\nဆက်လုပ်မလား?`))return;
+  btn.disabled=true;
+  try{
+    status.textContent="ပို့နေပါတယ်...";
+    const job=await api("https://queue.fal.run/fal-ai/veo3.1/fast",key,{prompt,duration,resolution,aspect_ratio,generate_audio:true});
+    let s;
+    do{
+      await new Promise(r=>setTimeout(r,5000));
+      s=await api(job.status_url,key);
+      status.textContent="Video ထုတ်နေပါတယ်... ("+s.status+")";
+    }while(s.status==="IN_QUEUE"||s.status==="IN_PROGRESS");
+    const res=await api(job.response_url,key);
+    const vid=el("video","",box);vid.controls=true;vid.playsInline=true;vid.src=res.video.url;
+    const a=el("a","Video ဖွင့်ပြီး သိမ်းမယ်",box);a.href=res.video.url;a.target="_blank";a.style.color="var(--mint)";
+    status.textContent="ပြီးပါပြီ";
+  }catch(e){status.textContent="မအောင်မြင်ပါ: "+e.message}
+  btn.disabled=false;
+}
+</script>
+</body>
+</html>
